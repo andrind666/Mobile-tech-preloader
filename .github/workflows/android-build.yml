@@ -26,11 +26,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install compile SDK 37
-        run: sdkmanager "platforms;android-37"
+      - name: Install Android compile SDK 37
+        run: |
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            echo "::error::Android SDK command-line tools (sdkmanager) are not available on this runner."
+            exit 1
+          fi
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-37"
 
       - name: Set up Gradle and dependency cache
         uses: gradle/actions/setup-gradle@v4
