@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCompatibilityStatus(status) {
+      return status in [
+        'VERIFIED_COMPATIBLE',
+        'POTENTIALLY_COMPATIBLE',
+        'NOT_COMPATIBLE',
+        'INSUFFICIENT_DATA'
+      ];
+    }
+
+    // --- Validation Helpers ---
+    function isValidAnalysisRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+        data.fileType in ['PRELOADER_BIN', 'SCATTER_TXT', 'FIRMWARE_ZIP'] &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 20000000000 &&
+        data.sha256Checksum is string && data.sha256Checksum.size() >= 1 && data.sha256Checksum.size() <= 128 &&
+        (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 128)) &&
+        (!('headerHexPreview' in data) || (data.headerHexPreview is string && data.headerHexPreview.size() <= 1024)) &&
+        (!('detectedSignature' in data) || (data.detectedSignature is string && data.detectedSignature.size() <= 512)) &&
+        data.parserStatus in ['METADATA_INSPECTED', 'AWAITING_PARSER_MODULE'] &&
+        isValidCompatibilityStatus(data.compatibilityStatus) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDatasheetBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.datasheetId is string && data.datasheetId.size() >= 1 && data.datasheetId.size() <= 128 &&
+        data.partNumber is string && data.partNumber.size() >= 1 && data.partNumber.size() <= 128 &&
+        data.category in ['EMMC', 'UFS', 'RAM', 'CHIPSET'] &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 1000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCompatibilityNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.recordId is string && data.recordId.size() >= 1 && data.recordId.size() <= 128 &&
+        data.targetIcPart is string && data.targetIcPart.size() >= 1 && data.targetIcPart.size() <= 128 &&
+        (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 128)) &&
+        isValidCompatibilityStatus(data.status) &&
+        data.evidenceSummary is string && data.evidenceSummary.size() >= 1 && data.evidenceSummary.size() <= 2000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId}/analyses/{analysisId} {
+      allow get: if isOwner(userId) && isValidId(analysisId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(analysisId) &&
+        incoming().keys().hasAll([
+          'userId', 'fileName', 'fileType', 'fileSizeBytes',
+          'sha256Checksum', 'parserStatus', 'compatibilityStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'fileName', 'fileType', 'fileSizeBytes',
+          'sha256Checksum', 'mimeType', 'headerHexPreview',
+          'detectedSignature', 'parserStatus', 'compatibilityStatus',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAnalysisRecord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(analysisId) &&
+        isValidAnalysisRecord(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'compatibilityStatus', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(analysisId);
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isOwner(userId) && isValidId(bookmarkId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(bookmarkId) &&
+        incoming().keys().hasAll(['userId', 'datasheetId', 'partNumber', 'category', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'datasheetId', 'partNumber', 'category', 'note', 'createdAt', 'updatedAt']) &&
+        isValidDatasheetBookmark(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(bookmarkId) &&
+        isValidDatasheetBookmark(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().datasheetId == existing().datasheetId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(bookmarkId);
+    }
+
+    match /users/{userId}/compatibility_notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(noteId) &&
+        incoming().keys().hasAll(['userId', 'recordId', 'targetIcPart', 'status', 'evidenceSummary', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'recordId', 'targetIcPart', 'deviceModel', 'status', 'evidenceSummary', 'createdAt', 'updatedAt']) &&
+        isValidCompatibilityNote(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(noteId) &&
+        isValidCompatibilityNote(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().recordId == existing().recordId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['deviceModel', 'status', 'evidenceSummary', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+  }
+}

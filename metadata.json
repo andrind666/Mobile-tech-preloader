@@ -1,0 +1,6 @@
+{
+  "name": "Mobile IC Master",
+  "description": "Smart Preloader Analyzer & IC Compatibility Database for mobile phone repair technicians.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

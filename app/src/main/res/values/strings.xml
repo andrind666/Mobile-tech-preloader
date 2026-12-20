@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Mobile IC Master</string>
+    <string name="app_tagline">Smart Preloader Analyzer &amp; IC Compatibility Database</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="status_online">ONLINE</string>
+    <string name="status_offline">OFFLINE</string>
+    <string name="search_ic_hint">Search IC part number, chipset, or device…</string>
+    <string name="feature_preloader">Preloader Analyzer</string>
+    <string name="feature_emmc">eMMC Compatibility</string>
+    <string name="feature_ufs">UFS Compatibility</string>
+    <string name="feature_ram">RAM Compatibility</string>
+    <string name="feature_upgrade">IC Upgrade Finder</string>
+    <string name="feature_database">IC Database</string>
+    <string name="feature_datasheets">Datasheet Library</string>
+    <string name="feature_history">Analysis History</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_sync">Sync with cloud</string>
+    <string name="cd_account">Account options</string>
+</resources>
