@@ -32,7 +32,11 @@ jobs:
           packages: platform-tools
 
       - name: Install compile SDK 37
-        run: sdkmanager --channel=3 --install "platforms;android-37"
+        run: |
+          if ! sdkmanager --channel=3 --install "platforms;android-37"; then
+            echo "::error::This app requires Android API 37 (compileSdk), but the platform is not available from Google's SDK repositories on this runner."
+            exit 1
+          fi
 
       - name: Set up Gradle and dependency cache
         uses: gradle/actions/setup-gradle@v4
