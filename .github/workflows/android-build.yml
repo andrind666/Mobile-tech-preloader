@@ -29,7 +29,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-37'
+          packages: platform-tools
+
+      - name: Install compile SDK 37
+        run: sdkmanager --channel=3 --install "platforms;android-37"
 
       - name: Set up Gradle and dependency cache
         uses: gradle/actions/setup-gradle@v4
