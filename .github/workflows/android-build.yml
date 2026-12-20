@@ -49,7 +49,8 @@ jobs:
 
       - name: Explain release build omission
         if: success()
-        run: echo "::notice::Release APK not built: the release variant requires a private keystore and signing passwords, which are not supplied by this workflow."
+        run: |
+          echo "::notice::Release APK not built: the release variant requires a private keystore and signing passwords, which are not supplied by this workflow."
 
       - name: Upload APK artifacts
         if: success()
